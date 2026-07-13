@@ -1,0 +1,52 @@
+# Keep the build context (and therefore the image) minimal.
+# The Dockerfile only COPYies requirements.txt, app/ and deploy/gunicorn.conf.py,
+# but a lean context still speeds up builds and prevents accidental leaks.
+
+# VCS
+.git
+.github
+.gitignore
+
+# Virtual environments
+venv
+instana-env
+.venv
+env
+**/.venv
+
+# Python caches
+**/__pycache__
+**/*.pyc
+**/*.pyo
+.pytest_cache
+.mypy_cache
+.ruff_cache
+*.egg-info
+
+# Secrets / env
+.env
+.env.*
+*.pem
+*.key
+*.crt
+
+# FUSE / OS / editor artifacts
+**/.fuse_hidden*
+.DS_Store
+Thumbs.db
+**/*.swp
+
+# Docs, samples, deploy configs not needed inside the image
+README.md
+KEYCLOAK_SETUP.md
+*.md
+*.pdf
+*.zip
+sample-export.html
+docker-compose.yml
+deploy/k8s
+mcp_server
+scripts
+Makefile
+requirements-dev.txt
+trace-propagation-fix.patch

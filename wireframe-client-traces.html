@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wireframe · Client Trace Triage — Diagnostics Workbench</title>
+<style>
+  :root { --bg: #0f1117; --surface: #1a1d27; --border: #2e3348; --text: #e1e4ed;
+          --text2: #8b90a0; --accent: #6c8cff; --critical: #ff5c5c; --ok: #4caf7d;
+          --warn: #ffb454; --warn-bg: rgba(255,92,92,0.08); --warn-border: rgba(255,92,92,0.45); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+         background: var(--bg); color: var(--text); min-height: 100vh; }
+  header { display: flex; align-items: center; gap: 14px; padding: 18px 26px;
+           border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 18px; font-weight: 600; }
+  header a { color: var(--accent); text-decoration: none; font-size: 13px; }
+  header .wf { margin-left: auto; font-size: 11px; color: var(--text2); border: 1px dashed var(--border);
+              padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em; }
+  .layout { display: flex; min-height: calc(100vh - 60px); }
+
+  /* Client list (left) */
+  .clients { width: 300px; border-right: 1px solid var(--border); padding: 16px;
+             overflow-y: auto; flex-shrink: 0; }
+  .clients h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em;
+                color: var(--text2); margin: 4px 6px 10px; }
+  .client-card { padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px;
+                 margin-bottom: 8px; cursor: pointer; background: var(--surface);
+                 transition: border-color 0.15s; }
+  .client-card:hover { border-color: var(--accent); }
+  .client-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .client-card .cid { font-family: monospace; font-size: 12.5px; word-break: break-all; }
+  .client-card .meta { font-size: 11.5px; color: var(--text2); margin-top: 5px; }
+  .client-card .dot { display:inline-block; width:7px; height:7px; border-radius:50%;
+                      margin-right:5px; vertical-align:middle; }
+
+  /* Trace panel (right) */
+  .traces { flex: 1; padding: 20px 26px; overflow-y: auto; min-width: 0; }
+
+  /* AI summary card */
+  .ai-card { border: 1px solid var(--border); border-radius: 12px; background:
+             linear-gradient(180deg, rgba(108,140,255,0.08), rgba(108,140,255,0.02));
+             padding: 16px 18px; margin-bottom: 18px; }
+  .ai-head { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .ai-badge { font-size:10.5px; font-weight:700; letter-spacing:0.05em; text-transform:uppercase;
+              color: var(--accent); border:1px solid var(--accent); border-radius:6px;
+              padding:2px 7px; }
+  .ai-head .sub { font-size:11.5px; color:var(--text2); }
+  .ai-head .refresh { margin-left:auto; font-size:11.5px; color:var(--accent); cursor:pointer;
+                      border:1px solid var(--border); border-radius:6px; padding:3px 9px; }
+  .ai-head .refresh:hover { border-color:var(--accent); }
+  .ai-body { font-size:13px; line-height:1.55; color:var(--text); }
+  .ai-body b { color:#fff; }
+  .ai-body .flag { color: var(--critical); font-weight:600; }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; margin-top:13px; }
+  .stat { flex:1; min-width:120px; border:1px solid var(--border); border-radius:9px;
+          padding:9px 12px; background: var(--surface); }
+  .stat .k { font-size:10.5px; text-transform:uppercase; letter-spacing:0.05em; color:var(--text2); }
+  .stat .v { font-size:19px; font-weight:600; margin-top:3px; }
+  .stat .v.bad { color: var(--critical); }
+  .stat .v.good { color: var(--ok); }
+
+  /* Toolbar */
+  .toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .toolbar .title { font-size: 15px; font-weight: 600; font-family: monospace; word-break: break-all; }
+  .toolbar .count { font-size: 12.5px; color: var(--text2); }
+  .toolbar .spacer { flex: 1; }
+  .btn { display:inline-block; padding:7px 13px; font-size:12.5px; font-weight:600;
+         border:1px solid var(--border); border-radius:8px; color:var(--text);
+         background:transparent; text-decoration:none; cursor:pointer; }
+  .btn:hover { border-color: var(--accent); }
+  .toggle { font-size:12px; color:var(--text2); display:flex; align-items:center; gap:6px; cursor:pointer; }
+  input.filter { padding:7px 11px; font-size:12.5px; border:1px solid var(--border);
+                 border-radius:8px; background:var(--bg); color:var(--text); outline:none;
+                 font-family:monospace; width:210px; }
+  input.filter:focus { border-color: var(--accent); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align:left; color:var(--text2); font-weight:600; font-size:11.5px;
+       text-transform:uppercase; letter-spacing:0.05em; padding:8px 10px;
+       border-bottom:1px solid var(--border); white-space:nowrap; cursor:pointer; user-select:none; }
+  th .arrow { font-size:9px; margin-left:3px; }
+  td { padding:9px 10px; border-bottom:1px solid var(--border); vertical-align:middle; }
+  tr.trace-row { cursor:pointer; }
+  tr.trace-row:hover td { background: var(--surface); }
+  td.mono { font-family: monospace; font-size:12px; }
+  .err { color: var(--critical); font-weight:600; }
+  .noerr { color: var(--text2); }
+  .ext { color: var(--text2); text-decoration:none; font-size:13px; }
+  .ext:hover { color: var(--accent); }
+
+  /* Slow (>3s) highlighting */
+  tr.slow td { background: var(--warn-bg); }
+  tr.slow:hover td { background: rgba(255,92,92,0.14); }
+  tr.slow td:first-child { border-left: 3px solid var(--warn-border); }
+  .dur-pill { font-family:monospace; }
+  tr.slow .dur-pill { color: var(--critical); font-weight:700; }
+  .slow-tag { display:inline-block; margin-left:6px; font-size:10px; font-weight:700;
+              color:var(--critical); border:1px solid var(--warn-border); border-radius:5px;
+              padding:1px 5px; letter-spacing:0.03em; vertical-align:middle; }
+  .ts { color: var(--text2); font-size:12px; }
+  .ts b { color: var(--text); font-weight:500; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Client Trace Triage</h1>
+  <a href="#">← Home</a>
+  <a href="#">History</a>
+  <span class="wf">WIREFRAME · mock data</span>
+</header>
+
+<div class="layout">
+  <aside class="clients">
+    <h2>Client IDs</h2>
+    <div id="clientList"></div>
+  </aside>
+  <main class="traces">
+    <div id="tracePanel"></div>
+  </main>
+</div>
+
+<script>
+/* ---------- Mock data ---------- */
+const SLOW_MS = 3000;
+const clients = [
+  { clientId: 'checkout-web-prod',   traces: 14, slow: 5, worst: 8.4 },
+  { clientId: 'payments-api-prod',   traces: 9,  slow: 1, worst: 3.6 },
+  { clientId: 'search-svc-staging',  traces: 6,  slow: 0, worst: 1.9 },
+];
+
+// Seed traces for the first client.
+const now = Date.now();
+function mk(id, service, op, durMs, spans, errors, agoMin) {
+  return { traceId: id, service, op, durationMs: durMs, spans, errors,
+           startedAt: now - agoMin*60*1000, downloadedAt: now - (agoMin-2)*60*1000 };
+}
+const tracesByClient = {
+  'checkout-web-prod': [
+    mk('a1f3c9e77b20d4', 'checkout-web',  'POST /cart/checkout',     8420, 214, 2, 12),
+    mk('b7d0125aa9f331', 'checkout-web',  'POST /cart/checkout',     6180, 188, 0, 27),
+    mk('c93be4471002af', 'inventory-svc', 'GET /stock/reserve',      4990, 96,  1, 41),
+    mk('d21aa8f6630bce', 'checkout-web',  'POST /cart/checkout',     3610, 175, 0, 58),
+    mk('e5590c1d47a8b2', 'pricing-svc',   'GET /price/quote',        3120, 61,  0, 73),
+    mk('f0a71b39cc51de', 'checkout-web',  'GET /cart',               1840, 44,  0, 88),
+    mk('11c8d5720e93fa', 'checkout-web',  'GET /cart',               1210, 39,  0, 96),
+    mk('2277ee0a91b6c4', 'pricing-svc',   'GET /price/quote',         940, 28,  0, 112),
+    mk('3390fb4c7d2a15', 'checkout-web',  'GET /cart',                610, 22,  0, 133),
+    mk('44a1029ccb87e0', 'inventory-svc', 'GET /stock/check',         480, 19,  0, 150),
+  ],
+  'payments-api-prod': [
+    mk('9b2f01a7d5e6c3', 'payments-api', 'POST /charge',            3560, 74, 1, 8),
+    mk('8a1c93be07f2d1', 'payments-api', 'POST /charge',            2210, 66, 0, 22),
+    mk('7f0be2214aa9c8', 'payments-api', 'POST /refund',           1180, 41, 0, 44),
+    mk('6e9dca110bb375', 'payments-api', 'GET /balance',            520, 18, 0, 61),
+  ],
+  'search-svc-staging': [
+    mk('5d8ba0f3712ce4', 'search-svc', 'GET /search',              1890, 33, 0, 5),
+    mk('4c7a90e2601bd3', 'search-svc', 'GET /search',               760, 21, 0, 19),
+    mk('3b69801d5f0ac2', 'search-svc', 'GET /suggest',              310, 12, 0, 37),
+  ],
+};
+
+/* ---------- AI summary (mock-generated per client) ---------- */
+function aiSummary(cid, rows) {
+  const n = rows.length;
+  const slow = rows.filter(r => r.durationMs >= SLOW_MS);
+  const errs = rows.reduce((a,r)=>a+r.errors,0);
+  const durs = rows.map(r=>r.durationMs).sort((a,b)=>a-b);
+  const p95 = durs[Math.min(durs.length-1, Math.floor(durs.length*0.95))];
+  const worst = slow[0] || rows[0];
+  // group slow by operation
+  const byOp = {};
+  slow.forEach(r => byOp[r.op] = (byOp[r.op]||0)+1);
+  const topOp = Object.entries(byOp).sort((a,b)=>b[1]-a[1])[0];
+  const narrative = n === 0 ? 'No traces stored for this client yet.' :
+    `Across <b>${n} traces</b>, ` +
+    (slow.length
+      ? `<span class="flag">${slow.length} exceeded the 3&nbsp;s threshold</span> (worst <b>${fmtDur(worst.durationMs)}</b> on <b>${esc(worst.op)}</b>). `
+      : `all completed under 3&nbsp;s — no latency breaches. `) +
+    (topOp && topOp[1] > 1 ? `The slow traces cluster on <b>${esc(topOp[0])}</b> (${topOp[1]} of ${slow.length}), pointing at a shared bottleneck downstream. ` : '') +
+    `p95 latency is <b>${fmtDur(p95)}</b>` +
+    (errs ? ` and <span class="flag">${errs} error span${errs>1?'s':''}</span> were recorded.` : ` with no errors.`);
+  return { n, slow: slow.length, errs, p95, narrative };
+}
+
+/* ---------- helpers ---------- */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function fmtDur(ms){ return ms>=1000 ? (ms/1000).toFixed(2)+' s' : ms+' ms'; }
+function fmtTs(ms){ const d=new Date(ms); return d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+function ago(ms){ const m=Math.round((now-ms)/60000); return m<60?m+'m ago':Math.round(m/60)+'h ago'; }
+
+/* ---------- state ---------- */
+let active = null, rows = [], sortKey='durationMs', sortDir=-1, slowOnly=false, filter='';
+
+function renderClients(){
+  document.getElementById('clientList').innerHTML = clients.map(c => {
+    const color = c.slow ? 'var(--critical)' : 'var(--ok)';
+    return `<div class="client-card${c.clientId===active?' active':''}" onclick="select('${c.clientId}')">
+      <div class="cid"><span class="dot" style="background:${color}"></span>${esc(c.clientId)}</div>
+      <div class="meta">${c.traces} traces · ${c.slow} over 3s · worst ${c.worst}s</div>
+    </div>`;
+  }).join('');
+}
+
+function select(cid){
+  active = cid; rows = (tracesByClient[cid]||[]).slice(); slowOnly=false; filter='';
+  renderClients(); renderPanel();
+}
+function setSort(k){ if(sortKey===k) sortDir=-sortDir; else {sortKey=k; sortDir=-1;} renderPanel(); }
+function toggleSlow(){ slowOnly=!slowOnly; renderPanel(); }
+function setFilter(v){ filter=v; renderPanel(); }
+
+function renderPanel(){
+  const panel = document.getElementById('tracePanel');
+  if(!active){ panel.innerHTML = '<div style="color:var(--text2);padding:40px 0;text-align:center">Select a client ID to see its traces.</div>'; return; }
+  const ai = aiSummary(active, rows);
+  const f = filter.trim().toLowerCase();
+  let view = rows.filter(r => !slowOnly || r.durationMs>=SLOW_MS)
+                 .filter(r => !f || (r.traceId+r.service+r.op).toLowerCase().includes(f));
+  view.sort((a,b)=>{ const va=a[sortKey],vb=b[sortKey];
+    return (typeof va==='string'? va.localeCompare(vb) : va-vb)*sortDir; });
+  const arrow = k => sortKey===k ? `<span class="arrow">${sortDir<0?'▼':'▲'}</span>` : '';
+
+  panel.innerHTML =
+  `<div class="ai-card">
+     <div class="ai-head">
+       <span class="ai-badge">AI Summary</span>
+       <span class="sub">generated from ${ai.n} traces · updates when you switch clients</span>
+       <span class="refresh" onclick="renderPanel()">↻ Regenerate</span>
+     </div>
+     <div class="ai-body">${ai.narrative}</div>
+     <div class="stats">
+       <div class="stat"><div class="k">Total traces</div><div class="v">${ai.n}</div></div>
+       <div class="stat"><div class="k">Over 3s</div><div class="v ${ai.slow?'bad':'good'}">${ai.slow}</div></div>
+       <div class="stat"><div class="k">p95 latency</div><div class="v ${ai.p95>=SLOW_MS?'bad':''}">${fmtDur(ai.p95)}</div></div>
+       <div class="stat"><div class="k">Error spans</div><div class="v ${ai.errs?'bad':'good'}">${ai.errs}</div></div>
+     </div>
+   </div>
+
+   <div class="toolbar">
+     <span class="title">${esc(active)}</span>
+     <span class="count">${view.length}${(slowOnly||f)?' / '+rows.length:''} traces</span>
+     <span class="spacer"></span>
+     <label class="toggle"><input type="checkbox" ${slowOnly?'checked':''} onchange="toggleSlow()"> Show only &gt;3s</label>
+     <input class="filter" placeholder="Filter id / service / op…" value="${esc(filter)}" oninput="setFilter(this.value)">
+     <a class="btn" href="#">⬇ Export .zip</a>
+   </div>
+
+   <table><thead><tr>
+     <th onclick="setSort('traceId')">Trace ID${arrow('traceId')}</th>
+     <th onclick="setSort('service')">Service${arrow('service')}</th>
+     <th onclick="setSort('op')">Operation${arrow('op')}</th>
+     <th onclick="setSort('durationMs')">Duration${arrow('durationMs')}</th>
+     <th onclick="setSort('spans')">Spans${arrow('spans')}</th>
+     <th onclick="setSort('errors')">Errors${arrow('errors')}</th>
+     <th onclick="setSort('startedAt')">Started${arrow('startedAt')}</th>
+     <th></th>
+   </tr></thead><tbody>
+   ${view.map(r => {
+     const slow = r.durationMs>=SLOW_MS;
+     return `<tr class="trace-row${slow?' slow':''}">
+       <td class="mono">${esc(r.traceId)}${slow?'<span class="slow-tag">&gt;3s</span>':''}</td>
+       <td>${esc(r.service)}</td>
+       <td>${esc(r.op)}</td>
+       <td><span class="dur-pill">${fmtDur(r.durationMs)}</span></td>
+       <td class="mono">${r.spans}</td>
+       <td class="${r.errors?'err':'noerr'}">${r.errors}</td>
+       <td class="ts"><b>${fmtTs(r.startedAt)}</b><br>${ago(r.startedAt)}</td>
+       <td onclick="event.stopPropagation()"><a class="ext" href="#" title="Open in Instana">↗</a></td>
+     </tr>`; }).join('')}
+   </tbody></table>`;
+}
+
+renderClients();
+select('checkout-web-prod');
+</script>
+</body>
+</html>

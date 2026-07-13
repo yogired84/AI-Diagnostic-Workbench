@@ -1,0 +1,44 @@
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [
+    "venv",
+    "instana-env",
+    ".venv",
+    "scripts",
+    "diagnostics-workbench.zip",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "B",    # bugbear
+    "C4",   # comprehensions
+    "S",    # bandit-style security checks
+    "SIM",  # simplifications
+    "UP",   # pyupgrade
+]
+# The existing codebase intentionally uses some patterns (e.g. broad except
+# in optional features, threading.Thread without join). Allow them.
+ignore = [
+    "E501",   # line length — covered separately
+    "B008",   # function calls in argument defaults
+    "S101",   # assert (we don't ship asserts in prod paths)
+    "S110",   # try-except-pass — used intentionally in degradation paths
+    "S112",   # try-except-continue
+    "S603",   # subprocess — not used
+    "S608",   # SQL injection — no SQL in this app
+    "SIM105", # try/except/pass vs contextlib.suppress
+]
+
+[tool.ruff.lint.per-file-ignores]
+"app/app.py" = ["E402", "B007"]  # top-of-file import shuffling + loop vars
+"mcp_server/server.py" = ["E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = ["ignore::DeprecationWarning"]

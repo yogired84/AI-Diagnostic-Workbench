@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>Trace Analysis — trace-x</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="color-scheme" content="light"/>
+<style>
+  :root { color-scheme: light; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #f6f8fa;
+    color: #24292f;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; }
+  .report-header {
+    background: linear-gradient(135deg, #1f2937, #374151);
+    color: #fff;
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 18px;
+  }
+  .report-header h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; }
+  .report-header .meta { font-size: 13px; opacity: 0.85; }
+  .report-header code {
+    background: rgba(255,255,255,0.15);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+  .cards { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .card {
+    flex: 1 1 140px;
+    background: #fff;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .card .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #57606a; }
+  .card .v { font-size: 20px; font-weight: 600; margin-top: 4px; color: #1f2328; }
+  .card .v.error { color: #d62828; }
+  details.section {
+    background: #fff;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    overflow: hidden;
+  }
+  details.section[open] { }
+  details.section > summary {
+    cursor: pointer;
+    padding: 12px 16px;
+    background: #f6f8fa;
+    border-bottom: 1px solid #d0d7de;
+    font-weight: 600;
+    font-size: 14px;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  details.section > summary::-webkit-details-marker { display: none; }
+  details.section > summary::after {
+    content: "▾";
+    margin-left: 10px;
+    color: #57606a;
+    transition: transform 0.15s ease;
+  }
+  details.section:not([open]) > summary::after { transform: rotate(-90deg); }
+  details.section .count-pill {
+    background: #eaeef2;
+    color: #24292f;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 11px;
+    margin-left: 8px;
+    font-weight: 500;
+  }
+  .section-body { padding: 14px 16px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .toolbar input[type="text"], .toolbar select {
+    padding: 6px 10px;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    font: inherit;
+    background: #fff;
+  }
+  .toolbar input[type="text"] { min-width: 220px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid #eaeef2;
+    vertical-align: top;
+  }
+  th {
+    background: #f6f8fa;
+    color: #24292f;
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+  }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.hidden-row { display: none; }
+  code, .mono {
+    font-family: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 12px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #fff;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .sug-card {
+    border: 1px solid #d0d7de;
+    border-left: 4px solid #6a737d;
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    background: #fff;
+  }
+  .sug-card .title { font-weight: 600; font-size: 14px; margin: 4px 0; }
+  .sug-card .meta  { font-size: 12px; color: #57606a; margin-bottom: 6px; }
+  .sug-card .detail { font-size: 13px; }
+  .sug-card blockquote {
+    border-left: 3px solid #d0d7de;
+    margin: 8px 0 0;
+    padding: 4px 10px;
+    color: #24292f;
+    background: #f6f8fa;
+    font-size: 13px;
+  }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin: 4px 0; font-size: 12px; }
+  .bar-row .bl { width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-row .bb { flex: 1; background: #eaeef2; height: 10px; border-radius: 4px; overflow: hidden; }
+  .bar-row .bf { height: 100%; background: linear-gradient(90deg, #1f6feb, #8957e5); }
+  .bar-row .bv { width: 80px; text-align: right; font-variant-numeric: tabular-nums; color: #57606a; }
+  .empty { color: #57606a; font-style: italic; padding: 8px 2px; }
+  .footer {
+    text-align: center;
+    color: #57606a;
+    font-size: 12px;
+    margin-top: 18px;
+  }
+  .filter-hint { font-size: 11px; color: #57606a; margin-left: 6px; align-self: center; }
+  .pill-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .pill-row .pill {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #eaeef2;
+    font-size: 11px;
+    color: #24292f;
+  }
+  .pill-row .pill b { color: #1f2328; }
+  @media (max-width: 640px) {
+    .cards .card { flex-basis: calc(50% - 6px); }
+    .bar-row .bl { width: 48%; }
+  }
+  /* Waterfall */
+  .wf-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .wf-table th, .wf-table td { border-bottom: 1px solid #eaeef2; padding: 4px 6px; vertical-align: middle; }
+  .wf-name  { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wf-track { position: relative; height: 14px; background: #f1f3f5; border-radius: 3px; min-width: 160px; }
+  .wf-bar   { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, #1f6feb, #8957e5); border-radius: 3px; min-width: 1px; }
+  .wf-bar.err { background: linear-gradient(90deg, #d62828, #e55353); }
+  .wf-dur   { font-variant-numeric: tabular-nums; color: #57606a; white-space: nowrap; }
+  .wf-svc   { color: #57606a; }
+  /* Call tree */
+  .tree-node { margin: 2px 0; }
+  .tree-node > summary {
+    cursor: pointer; padding: 3px 6px; border-radius: 4px;
+    list-style: none; display: flex; align-items: baseline; gap: 8px;
+    font-size: 12px; line-height: 1.5;
+  }
+  .tree-node > summary::-webkit-details-marker { display: none; }
+  .tree-node > summary::before {
+    content: "▸"; color: #57606a; display: inline-block; width: 10px;
+    transition: transform 0.15s ease;
+  }
+  .tree-node[open] > summary::before { transform: rotate(90deg); }
+  .tree-node.leaf > summary::before { content: "•"; color: #8b949e; }
+  .tree-node > summary:hover { background: #f6f8fa; }
+  .tree-children { margin-left: 18px; border-left: 1px dashed #d0d7de; padding-left: 8px; }
+  .tree-node .tn-name { font-family: "SF Mono", Menlo, Consolas, monospace; }
+  .tree-node .tn-svc  { color: #1f6feb; font-size: 11px; }
+  .tree-node .tn-dur  { color: #57606a; font-variant-numeric: tabular-nums; font-size: 11px; margin-left: auto; }
+  .tree-node.has-err  > summary .tn-name { color: #d62828; }
+</style>
+</head><body><div class='wrap'>
+<div class='report-header'>
+<h1>Trace Analysis</h1>
+<div class='meta'>Trace <code>trace-x</code> &nbsp;·&nbsp; Generated 2026-04-21 09:10:29 UTC</div>
+</div>
+<div class='cards'>
+<div class='card'><div class='k'>Root Duration</div><div class='v'>1.2s</div></div>
+<div class='card'><div class='k'>Total Spans</div><div class='v'>6</div></div>
+<div class='card'><div class='k'>Errors</div><div class='v error'>1</div></div>
+<div class='card'><div class='k'>Services</div><div class='v'>0</div></div>
+<div class='card'><div class='k'>Suggestions</div><div class='v'>0</div></div>
+<div class='card'><div class='k'>ICE Spans</div><div class='v'>5</div></div>
+</div>
+<details class='section' open><summary>Performance Suggestions <span class='count-pill'>0</span></summary>
+<div class='section-body'>
+<p class='empty'>No issues detected — trace looks healthy.</p>
+</div></details>
+<details class='section' open><summary>Top Slowest Spans (visual)</summary><div class='section-body'>
+<div class='bar-row'><div class='bl' title='POST /payments'><b>payments-svc</b> POST /payments</div><div class='bb'><div class='bf' style='width:100%;'></div></div><div class='bv'>420ms</div></div>
+<div class='bar-row'><div class='bl' title='SELECT orders'><b>order-svc</b> SELECT orders</div><div class='bb'><div class='bf' style='width:100%;'></div></div><div class='bv'>420ms</div></div>
+</div></details>
+<details class='section' open><summary>Services <span class='count-pill'>0</span></summary>
+<div class='section-body'>
+<p class='empty'>No service data.</p>
+</div></details>
+<details class='section' open><summary>Endpoints <span class='count-pill'>0</span></summary>
+<div class='section-body'>
+<p class='empty'>No endpoint data.</p>
+</div></details>
+<details class='section' open><summary>Slowest Spans <span class='count-pill'>2</span></summary>
+<div class='section-body'>
+<div class='toolbar'><input type='text' id='slow-table-filter' placeholder='Filter slow spans...' oninput='filterTable("slow-table","slow-table-filter")'/></div>
+<div style='overflow-x:auto'><table id='slow-table'><thead><tr><th>Span</th><th>Service</th><th>Type</th><th class='num'>Duration</th><th class='num'>% Trace</th><th class='num'>Errors</th></tr></thead><tbody><tr><td class='mono'>POST /payments</td><td class='mono'>payments-svc</td><td>http</td><td class='num'>420ms</td><td class='num'>35.0%</td><td class='num'>1</td></tr><tr><td class='mono'>SELECT orders</td><td class='mono'>order-svc</td><td>db</td><td class='num'>420ms</td><td class='num'>35.0%</td><td class='num'>0</td></tr></tbody></table></div>
+</div></details>
+<details class='section' open><summary>Error Spans <span class='count-pill'>0</span></summary>
+<div class='section-body'>
+<p class='empty'>No errors found in this trace.</p>
+</div></details>
+<details class='section' open><summary>Dark Time Spans <span class='count-pill'>0</span></summary>
+<div class='section-body'>
+<p class='empty'>No significant dark time detected — spans are well-instrumented.</p>
+</div></details>
+<details class='section' open><summary>Repeated Calls (N+1 candidates) <span class='count-pill'>0</span></summary>
+<div class='section-body'>
+<p class='empty'>No significant repeated call patterns found.</p>
+</div></details>
+<details class='section' open><summary>ICE Platform Analytics</summary><div class='section-body'>
+<div class='pill-row'>
+<span class='pill'><b>A</b>: 1</span>
+</div>
+</div></details>
+<details class='section'><summary>Waterfall <span class='count-pill'>5</span></summary><div class='section-body'>
+<div class='toolbar'><input type='text' id='wf-filter' placeholder='Filter waterfall...' oninput='filterTable("wf-table","wf-filter")'/><span class='filter-hint'>Scale: 0 &rarr; 1.2s</span></div>
+<div style='overflow-x:auto'>
+<table id='wf-table' class='wf-table'>
+<thead><tr><th>Span</th><th>Service</th><th>Type</th><th style='width:40%'>Timeline</th><th class='num'>Duration</th><th class='num'>Err</th></tr></thead><tbody>
+<tr><td class='wf-name mono' title='POST /orders'><span style='display:inline-block;width:0px;'></span>POST /orders</td><td class='wf-svc mono'>order-svc</td><td>http</td><td><div class='wf-track'><div class='wf-bar' style='left:0.00%;width:100.00%;' title='start 0ms • 1200ms'></div></div></td><td class='num wf-dur'>1200ms</td><td class='num'>0</td></tr>
+<tr><td class='wf-name mono' title='SELECT orders'><span style='display:inline-block;width:14px;'></span>SELECT orders</td><td class='wf-svc mono'>order-svc</td><td>db</td><td><div class='wf-track'><div class='wf-bar' style='left:6.67%;width:35.00%;' title='start 80ms • 420ms'></div></div></td><td class='num wf-dur'>420ms</td><td class='num'>0</td></tr>
+<tr><td class='wf-name mono' title='POST /payments'><span style='display:inline-block;width:14px;'></span>POST /payments</td><td class='wf-svc mono'>payments-svc</td><td>http</td><td><div class='wf-track'><div class='wf-bar err' style='left:45.00%;width:35.00%;' title='start 540ms • 420ms'></div></div></td><td class='num wf-dur'>420ms</td><td class='num'>1</td></tr>
+<tr><td class='wf-name mono' title='authorize()'><span style='display:inline-block;width:28px;'></span>authorize()</td><td class='wf-svc mono'>payments-svc</td><td>internal</td><td><div class='wf-track'><div class='wf-bar err' style='left:46.67%;width:31.67%;' title='start 560ms • 380ms'></div></div></td><td class='num wf-dur'>380ms</td><td class='num'>1</td></tr>
+<tr><td class='wf-name mono' title='GET /inventory'><span style='display:inline-block;width:14px;'></span>GET /inventory</td><td class='wf-svc mono'>inventory-svc</td><td>http</td><td><div class='wf-track'><div class='wf-bar' style='left:81.67%;width:16.67%;' title='start 980ms • 200ms'></div></div></td><td class='num wf-dur'>200ms</td><td class='num'>0</td></tr>
+</tbody></table></div>
+</div></details>
+<details class='section'><summary>Call Tree <span class='count-pill'>1 root</span></summary><div class='section-body'>
+<p style='font-size:12px;color:#57606a;margin:0 0 8px;'>Click a node to expand its children. The analyzer caps tree depth at 8 levels; deeper levels are shown as an aggregated count.</p>
+<details class='tree-node' open>
+<summary><span class='tn-name' title='POST /orders'>POST /orders</span><span class='tn-svc'>order-svc</span> <span style='color:#8b949e;font-size:10px;'>&nbsp;(3 children)</span><span class='tn-dur'>1200ms</span></summary>
+<div class='tree-children'>
+<div class='tree-node leaf' style='padding:3px 6px;font-size:12px;display:flex;gap:8px;align-items:baseline;'><span style='color:#8b949e;'>•</span><span class='tn-name' title='SELECT orders'>SELECT orders</span><span class='tn-svc'>order-svc</span><span class='tn-dur' style='margin-left:auto;'>420ms</span></div>
+<details class='tree-node has-err'>
+<summary><span class='tn-name' title='POST /payments'>POST /payments</span><span class='tn-svc'>payments-svc</span> <span style='color:#8b949e;font-size:10px;'>&nbsp;(1 child)</span><span class='tn-dur'>420ms • err</span></summary>
+<div class='tree-children'>
+<div class='tree-node has-err leaf' style='padding:3px 6px;font-size:12px;display:flex;gap:8px;align-items:baseline;'><span style='color:#8b949e;'>•</span><span class='tn-name' title='authorize()'>authorize()</span><span class='tn-svc'>payments-svc</span><span class='tn-dur' style='margin-left:auto;'>380ms • err</span></div>
+</div></details>
+<div class='tree-node leaf' style='padding:3px 6px;font-size:12px;display:flex;gap:8px;align-items:baseline;'><span style='color:#8b949e;'>•</span><span class='tn-name' title='GET /inventory'>GET /inventory</span><span class='tn-svc'>inventory-svc</span><span class='tn-dur' style='margin-left:auto;'>200ms</span></div>
+</div></details>
+</div></details>
+<div class='footer'>Generated by Diagnostics Workbench &middot; Trace <code>trace-x</code> &middot; 2026-04-21 09:10:29 UTC</div>
+</div>
+<script>
+  function filterTable(tableId, inputId) {
+    var q = (document.getElementById(inputId).value || '').toLowerCase();
+    var rows = document.querySelectorAll('#' + tableId + ' tbody tr');
+    rows.forEach(function(r) {
+      r.classList.toggle('hidden-row', q && r.textContent.toLowerCase().indexOf(q) === -1);
+    });
+  }
+  function filterCards(inputId, cardClass) {
+    var q = (document.getElementById(inputId).value || '').toLowerCase();
+    document.querySelectorAll('.' + cardClass).forEach(function(c) {
+      c.style.display = (!q || c.textContent.toLowerCase().indexOf(q) !== -1) ? '' : 'none';
+    });
+  }
+  function filterBySev() {
+    var v = document.getElementById('sug-sev').value;
+    document.querySelectorAll('.sug-card').forEach(function(c) {
+      if (!v) { c.style.display = ''; return; }
+      var s = (c.getAttribute('data-sev') || '').toLowerCase();
+      var show = false;
+      if (v === 'critical')     show = (s === 'critical' || s === 'error');
+      else if (v === 'warning') show = (s === 'critical' || s === 'error' || s === 'warning' || s === 'warn');
+      else if (v === 'info')    show = (s === 'info');
+      c.style.display = show ? '' : 'none';
+    });
+  }
+</script>
+</body></html>

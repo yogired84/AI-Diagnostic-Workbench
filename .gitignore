@@ -1,0 +1,61 @@
+# Virtual environments
+venv/
+instana-env/
+.venv/
+env/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.crt
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Outputs
+*.log
+logs/
+
+# Build/distribution artifacts
+*.zip
+
+# Dev scratch
+slice-on.json
+*.patch
+
+# FUSE artifacts (deleted-but-still-open files on FUSE mounts)
+.fuse_hidden*
+
+# Persistence store (SQLite)
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3

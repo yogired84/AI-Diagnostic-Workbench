@@ -1,0 +1,47 @@
+services:
+  diagnostics-workbench:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    image: diagnostics-workbench:latest
+    container_name: diagnostics-workbench
+    ports:
+      - "${PORT:-5000}:5000"
+    environment:
+      # Required Instana credentials.
+      UNIT: ${UNIT:?Set UNIT in .env or export it}
+      TENANT: ${TENANT:?Set TENANT in .env or export it}
+      INSTANA_API_TOKEN: ${INSTANA_API_TOKEN:?Set INSTANA_API_TOKEN in .env or export it}
+      # Production defaults — override in .env.
+      APP_ENV: ${APP_ENV:-production}
+      LOG_JSON: ${LOG_JSON:-1}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      FORCE_HTTPS: ${FORCE_HTTPS:-0}
+      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-0}
+      MAX_CONTENT_LENGTH_BYTES: ${MAX_CONTENT_LENGTH_BYTES:-268435456}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-1}
+      RATE_LIMIT_DEFAULT: ${RATE_LIMIT_DEFAULT:-120 per minute}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-}
+      SECRET_KEY: ${SECRET_KEY:?Generate one with: python -c "import secrets;print(secrets.token_urlsafe(48))"}
+    env_file:
+      - .env
+    restart: unless-stopped
+    # Container hardening — drop all caps, no new privs, root FS read-only.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
